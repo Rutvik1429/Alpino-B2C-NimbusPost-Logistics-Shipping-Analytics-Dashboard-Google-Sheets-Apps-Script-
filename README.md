@@ -1,6 +1,6 @@
 <div align="center">
 
-# 📦 Alpino(D2C) – NimbusPost Logistics & Shipping Analytics Dashboard
+# 📦 Alpino – NimbusPost Logistics & Shipping Analytics Dashboard
 
 **Automated, server-less e-commerce logistics pipeline & interactive web dashboard built on Google Sheets and Google Apps Script.**
 
@@ -12,7 +12,7 @@
 
 *Built for **Alpino** to track orders, shipment lifecycles, courier performance, RTO rates, state-wise demand, and freight charges in real time — with ₹0 BI licensing cost.*
 
-[Key Features](#-key-features) • [Why Apps Script](#-why-google-apps-script-instead-of-excel-or-power-bi) • [Architecture](#-architecture) • [Setup Guide](#-setup--deployment)
+[Problems Solved](#-problems-we-solve) • [vs. Platform Dashboard](#-our-dashboard-vs-nimbuspost-platform-dashboard) • [Key Features](#-key-features) • [Why Apps Script](#-why-google-apps-script-instead-of-excel-or-power-bi) • [Architecture](#-architecture) • [Setup Guide](#-setup--deployment)
 
 </div>
 
@@ -20,6 +20,38 @@
 
 > [!TIP]
 > **Two-Way Actionable Dashboard:** Unlike static Excel files or read-only Power BI reports, this web app lets operations teams trigger **Refresh New** (recent 3–5 days in ~20s) and **Deep Sync** (multi-stage 21-day lookback) directly from the browser UI.
+
+---
+
+## 🎯 Problems We Solve
+
+E-commerce logistics teams managing high daily order volumes face several operational bottlenecks when relying on raw aggregator panels and manual spreadsheets:
+
+1. **Disconnected Order, Shipment & Freight Data**
+   Order revenue, shipment tracking statuses, and monthly courier billing (Forward Freight, COD, and RTO charges) live in separate places. This project automatically links **Orders**, **Shipments**, **Warehouses**, and **Monthly Charges Sheets** into a single unified view.
+2. **Double-Counted Revenue & Orders on Multi-Item Shipments**
+   Raw order exports repeat the order row for every SKU in a multi-product order. Our sync and backend deduplicate by `Order ID + Product + Qty + SKU` and `Shipment ID` so **Order Revenue**, **AOV**, **COD/Prepaid split**, and **Shipment Counts** remain accurate.
+3. **AWB Corruption & Slow Manual CSV Exports**
+   Opening courier CSVs in Excel frequently corrupts long AWB numbers into scientific notation (`1.23E+11`). This system normalizes and formats AWB columns as text (`normalizeAWB` / `formatAwbColumnsAsText`) and provides one-click, clean `.xlsx` exports.
+4. **API Pagination & Timeout Bottlenecks on Large Histories**
+   Fetching months of logistics data in one go hits API page caps and script timeouts. `NimbusPost sync.js` solves this with **date-chunked requests**, **status diffing** (~90% fewer sheet writes), and **resumable triggers**.
+5. **No Instant Cross-Dimensional Cost & RTO Analysis**
+   Operations teams need to immediately see which **Courier + Warehouse + State + Payment Type** combination is driving RTOs or high shipping costs—without building manual pivot tables every morning.
+
+---
+
+## ⚖️ Our Dashboard vs. NimbusPost Platform Dashboard
+
+| Feature / Area | NimbusPost Platform Dashboard | Our Custom Dashboard (Alpino) |
+| :--- | :--- | :--- |
+| **Data Scope** | Focused on courier-level shipments & basic panel summaries | **Unified view**: combines Orders, Shipments, Warehouses, and Freight/RTO Charges |
+| **Freight & Billing Analysis** | Separate billing/invoice downloads | **Auto-matched charges**: matches AWB / Order ID / Shipment ID from monthly charge sheets directly into KPIs & Pivot |
+| **Pivot Table Analysis** | Fixed reports only | **Built-in Dynamic Pivot Builder**: slice by Courier, Warehouse, State, Payment Type, or Status for Count, Revenue, AOV, or Shipping Charges |
+| **Status KPI Accuracy** | Filtering by one status often hides the rest of the funnel | **Full-funnel KPIs**: 12 status cards (Pending Pickup → Picked Up → In Transit → OFD → Delivered → RTO → Cancelled → Exceptions) stay visible together |
+| **Data Ownership & History** | Lives inside the vendor portal | **100% owned in Google Sheets**: full historical archive from `Start Date` onward, ready for custom formulas or audits |
+| **Speed & Offline Cache** | Depends on portal page loads & pagination | **Instant load** via `localStorage` stale-while-revalidate caching + background sync |
+| **Clean Exports** | Raw portal CSVs requiring manual cleanup | **One-click `.xlsx` exports** for Clean Shipments, Orders, and Pivot Tables respecting active filters |
+| **Access Control** | Requires sharing NimbusPost seller panel logins | **Safe team sharing**: share the Web App URL with ops/finance without exposing seller panel credentials |
 
 ---
 
