@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Alpino – Nimbus Shipping Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    /* Alpino brand palette — light theme */
+    --bg:#F4F7F3; --card:#FFFFFF; --card2:#F1F5EE;
+    --accent:#037A3F; --accent2:#D63B3B; --accent3:#7ED957; --accent4:#FFC107;
+    --brand-green:#037A3F; --lime:#7ED957; --yellow:#FFD54F; --gold:#FFC107;
+    --blue:#0072CE; --purple:#8A49C2; --red:#D63B3B; --choco:#4A2C1A;
+    --text:#111111; --muted:#5B6B61; --border:#E4EAE2;
+    --grid:#E4EAE2;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh;}
+
+  /* HEADER */
+  .header{background:var(--brand-green);border-bottom:3px solid var(--gold);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(3,122,63,.18);}
+  .header h1{font-size:1.2rem;font-weight:700;color:#fff;}
+  .header h1 span{color:var(--lime);}
+  .header-right{display:flex;align-items:center;gap:10px;}
+  .header-right .muted-text{font-size:.78rem;color:rgba(255,255,255,.85);}
+  .refresh-btn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;padding:7px 16px;border-radius:8px;cursor:pointer;font-size:.83rem;transition:.2s;font-weight:600;}
+  .refresh-btn:hover{background:#fff;border-color:#fff;color:var(--brand-green);}
+  .refresh-btn.deep-sync-btn{background:rgba(255,213,79,.2);border:1px solid rgba(255,213,79,.6);color:#fff;}
+  .refresh-btn.deep-sync-btn:hover{background:var(--yellow);border-color:var(--yellow);color:#111;}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--yellow);display:inline-block;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+  /* FILTER PANEL */
+  .filter-panel{background:var(--card);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;}
+  .filter-group{display:flex;flex-direction:column;gap:5px;}
+  .filter-group label{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.8px;}
+  .filter-group input[type=date], .filter-group select{
+    background:var(--card2);border:1px solid var(--border);color:var(--text);
+    padding:7px 10px;border-radius:8px;font-size:.82rem;min-width:130px;cursor:pointer;
+  }
+  .filter-group input[type=date]:focus, .filter-group select:focus{outline:none;border-color:var(--accent);}
+  .filter-group select option{background:var(--card2);}
+  .filter-sep{width:1px;height:40px;background:var(--border);align-self:flex-end;}
+  .clear-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:.8rem;align-self:flex-end;transition:.2s;}
+  .clear-btn:hover{border-color:var(--accent2);color:var(--accent2);}
+  .results-badge{align-self:flex-end;font-size:.78rem;color:var(--muted);padding:7px 0;}
+  .results-badge span{color:var(--accent);font-weight:700;}
+
+  /* LAYOUT */
+  .container{max-width:1400px;margin:0 auto;padding:24px 20px;}
+  .section-title{font-size:.75rem;font-weight:600;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:14px;}
+
+  /* KPI */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:24px;}
+  .kpi-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;position:relative;overflow:hidden;transition:.2s;box-shadow:0 1px 3px rgba(17,17,17,.06);}
+  .kpi-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 18px rgba(3,122,63,.12);}
+  .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+  .kpi-card.c1::before{background:var(--brand-green);}
+  .kpi-card.c2::before{background:var(--red);}
+  .kpi-card.c3::before{background:var(--lime);}
+  .kpi-card.c4::before{background:var(--gold);}
+  .kpi-card.c5::before{background:var(--blue);}
+  .kpi-card.c6::before{background:var(--purple);}
+  .kpi-card.c7::before{background:var(--choco);}
+  .kpi-card.c8::before{background:#FF8C00;} /* Orange for Pending Pickup */
+  .kpi-card.c9::before{background:#6B7280;} /* Gray for Cancelled */
+  .kpi-card.c10::before{background:#10B981;} /* Teal for Picked Up */
+  .kpi-card.c11::before{background:#0072CE;} /* Blue for Out for Delivery */
+  .kpi-label{font-size:.73rem;color:var(--muted);font-weight:500;margin-bottom:6px;}
+  .kpi-value{font-size:1.8rem;font-weight:800;color:var(--text);line-height:1;}
+  .kpi-sub{font-size:.72rem;color:var(--muted);margin-top:5px;}
+  .kpi-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1.8rem;opacity:0.5;}
+
+  /* CHARTS */
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:24px;}
+  .chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(17,17,17,.06);}
+  .chart-card.wide{grid-column:1/-1;}
+  .chart-title{font-size:.88rem;font-weight:600;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:7px;}
+  .chart-title .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+  .chart-wrap{position:relative;height:220px;}
+
+  /* TABLE */
+  .table-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px;box-shadow:0 1px 3px rgba(17,17,17,.06);}
+  .table-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+  .table-search{background:var(--card2);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:8px;font-size:.83rem;width:220px;}
+  .table-search::placeholder{color:var(--muted);}
+  .table-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:.81rem;}
+  th{text-align:left;padding:9px 12px;color:var(--muted);font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.8px;border-bottom:1px solid var(--border);}
+  td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text);}
+  tr:hover td{background:var(--card2);}
+  #mainTable th{cursor:pointer;user-select:none;transition:color 0.15s;}
+  #mainTable th:hover{color:var(--accent);}
+  .status-pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.7rem;font-weight:700;}
+  .s-delivered{background:#DCFCE7;color:#037A3F;}
+  .s-pending{background:#FEF3C7;color:#B45309;}
+  .s-rto{background:#FEE2E2;color:#D63B3B;}
+  .s-transit{background:#DBEAFE;color:#0056B3;}
+  .s-booked{background:#F3E8FF;color:#6A2CA0;}
+  .s-cancelled{background:#E5E7EB;color:#374151;} /* Gray style for Cancelled */
+  .s-picked{background:#D1FAE5;color:#065F46;}    /* Greenish-teal style for Picked Up */
+  .s-ofd{background:#FFE4E6;color:#9F1239;}       /* Soft Rose/pink for Out for Delivery */
+  .s-other{background:#EEF2EC;color:#475569;}
+
+  /* LOADER / ERROR */
+  .loader{display:flex;flex-direction:column;align-items:center;justify-content:center;height:260px;gap:14px;}
+  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loader p{color:var(--muted);font-size:.88rem;}
+  .error-box{background:#2d1515;border:1px solid #7f1d1d;border-radius:10px;padding:18px;color:#f87171;font-size:.88rem;line-height:1.7;}
+  .error-box code{background:#1a0a0a;padding:2px 6px;border-radius:4px;font-size:.8rem;}
+
+  /* TABS */
+  .tabs{display:flex;gap:6px;}
+  .tab{background:var(--card2);border:1px solid var(--border);color:var(--muted);padding:6px 16px;border-radius:8px;cursor:pointer;font-size:.82rem;transition:.2s;font-weight:600;}
+  .tab:hover{border-color:var(--accent);color:var(--accent);}
+  .tab.active{background:var(--brand-green);border-color:var(--brand-green);color:#fff;}
+
+  /* EXPORT BUTTONS */
+  .exp-btn{background:var(--brand-green);border:1px solid var(--brand-green);color:#fff;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:.82rem;font-weight:600;transition:.2s;display:inline-flex;align-items:center;gap:7px;}
+  .exp-btn:hover{background:#02633280;background:#026332;box-shadow:0 4px 12px rgba(3,122,63,.25);}
+  .exp-btn.alt{background:var(--gold);border-color:var(--gold);color:#3a2a00;}
+  .exp-btn.alt:hover{background:#e6ac00;border-color:#e6ac00;}
+  .exp-btn.blue{background:var(--blue);border-color:var(--blue);color:#fff;}
+  .exp-btn.blue:hover{background:#005bb0;border-color:#005bb0;}
+  .export-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:24px;box-shadow:0 1px 3px rgba(17,17,17,.06);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;}
+  .export-card .ec-info{font-size:.8rem;color:var(--muted);}
+  .export-card .ec-info strong{color:var(--text);}
+  .export-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+  /* PIVOT CONTROLS & TABLE */
+  .pivot-controls {display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .pivot-select {background:var(--card2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:0.75rem;cursor:pointer;}
+  .pivot-select:focus {outline:none;border-color:var(--accent);}
+
+  @media(max-width:768px){.charts-grid{grid-template-columns:1fr;}.chart-card.wide{grid-column:1;}.filter-panel{flex-direction:column;}}
+</style>
+<style>
+  /* Reference-inspired layout. Existing data, filters and calculations are retained. */
+  :root{--bg:#f3f6fb;--card:#fff;--card2:#f7f9fd;--accent:#0866ff;--accent2:#e64b63;--accent3:#0cbd89;--accent4:#ffb627;--brand-green:#0866ff;--blue:#0866ff;--purple:#9472f4;--text:#10274b;--muted:#70809b;--border:#e7edf6;--grid:#e7edf6;--sidebar:218px;}
+  html{scroll-behavior:smooth;scroll-padding-top:24px;}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;}
+  button,input,select{font:inherit;}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7db2ff;outline-offset:3px;}
+  button:disabled{cursor:wait;opacity:.6;}
+  .sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);background:linear-gradient(165deg,#102b4b,#091b31);display:flex;flex-direction:column;z-index:20;color:#bdcce0;}
+  .brand{height:64px;display:flex;align-items:center;gap:11px;padding:0 23px;background:#fff;border-right:1px solid var(--border);color:var(--text);}
+  .brand-mark{height:35px;width:35px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;font-size:22px;font-weight:800;}
+  .brand strong{display:block;font-size:21px;letter-spacing:-.8px;}.brand small{display:block;margin-top:2px;font-size:10px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;}
+  .nav-label{padding:27px 24px 10px;font-size:10px;letter-spacing:1.7px;text-transform:uppercase;color:#7c93af;}
+  .side-nav{display:flex;flex-direction:column;gap:6px;padding:0 12px;}
+  .side-nav a{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:7px;color:#c7d5e7;text-decoration:none;font-size:12px;font-weight:500;transition:background .15s;}
+  .side-nav a:hover{background:#193957;color:white;}.side-nav a.active{background:#0866ff;color:#fff;box-shadow:0 4px 14px #0061ff30;}
+  .side-nav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+  .sidebar-footer{margin-top:auto;padding:22px 24px;border-top:1px solid #ffffff12;font-size:11px;line-height:1.8;color:#7f96b4;}.sidebar-footer strong{display:block;color:#d5e0ee;font-weight:500;}
+  .workspace{margin-left:var(--sidebar);min-width:0;}
+  .header{min-height:64px;background:#fff;border-bottom:1px solid var(--border);box-shadow:none;padding:10px 28px;gap:20px;align-items:center;}
+  .header h1{font-size:20px;font-weight:750;letter-spacing:-.7px;color:var(--text);}.header h1 span{color:var(--accent);}
+  .header-subtitle{font-size:11px;color:var(--muted);margin-top:3px;}
+  .header-right{flex-wrap:wrap;justify-content:flex-end;gap:8px;}.header-right .muted-text{color:var(--muted);font-size:11px;}
+  .refresh-btn{background:var(--accent);border:1px solid var(--accent);border-radius:6px;color:#fff;font-size:11px;padding:9px 12px;white-space:nowrap;}
+  .refresh-btn:hover{background:#0051d7;border-color:#0051d7;color:#fff;}
+  .refresh-btn.deep-sync-btn{background:#fff;border-color:#dce5f2;color:#415779;}.refresh-btn.deep-sync-btn:hover{background:#edf4ff;border-color:#9fc4ff;color:#0866ff;}
+  .load-status{display:flex;align-items:center;gap:7px;min-width:0;font-size:11px;color:var(--muted);margin-bottom:20px;line-height:1.5;}
+  .status-dot{width:6px;height:6px;background:#0cbd89;flex-shrink:0;animation:none;}
+  .filter-panel{margin:22px 28px 0;padding:17px 18px;gap:12px;background:#fff;border:1px solid var(--border);border-radius:9px;box-shadow:0 2px 5px #10274b02;}
+  .filter-group{flex:1 1 125px;min-width:0;gap:6px;}.filter-group label{font-size:10px;text-transform:none;letter-spacing:0;color:#526782;}
+  .filter-group input[type=date],.filter-group select{width:100%;min-width:0;height:35px;font-size:11px;background:#fff;border-color:#dfe7f3;border-radius:5px;padding:7px 9px;}
+  .filter-sep{display:none;}.clear-btn{height:35px;border-radius:5px;font-size:11px;color:#526782;white-space:nowrap;}.results-badge{font-size:11px;}
+  .container{max-width:1800px;padding:18px 28px 36px;margin:auto;}
+  .section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 15px;}.section-heading h2{font-size:15px;font-weight:650;letter-spacing:-.2px;}.section-heading p{font-size:11px;color:var(--muted);margin-top:5px;}
+  .section-title{font-size:11px;letter-spacing:.8px;color:#6c7e97;margin-bottom:12px;}
+  .section-tag{font-size:10px;white-space:nowrap;border:1px solid #dbe7f8;background:#edf4ff;color:#5278ac;padding:5px 9px;border-radius:4px;}
+  .kpi-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:26px;}
+  .kpi-card{grid-column:span 3;min-height:106px;border-radius:8px;padding:17px 16px 16px 60px;box-shadow:0 2px 6px #10274b03;}
+  .kpi-card:nth-last-child(-n+3){grid-column:span 4;background:linear-gradient(110deg,#fff,#f9fbff);}
+  .kpi-card:hover{transform:none;border-color:#bed5f8;box-shadow:0 4px 12px #10274b07;}.kpi-card::before{display:none;}
+  .kpi-label{font-size:10px;color:#536780;font-weight:600;margin-bottom:8px;}.kpi-value{font-size:24px;letter-spacing:-.7px;line-height:1.1;}.kpi-sub{font-size:10px;margin-top:7px;line-height:1.4;}
+  .kpi-icon{left:15px;right:auto;top:20px;transform:none;font-size:16px;opacity:1;background:#eaf2ff;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;}
+  .c2 .kpi-icon,.c9 .kpi-icon{background:#fff0f2;}.c3 .kpi-icon,.c10 .kpi-icon{background:#e6f9f0;}.c8 .kpi-icon,.c4 .kpi-icon{background:#fff6dc;}.c6 .kpi-icon{background:#f0ebff;}
+  .charts-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;margin-bottom:28px;}
+  .chart-card{grid-column:span 3;border-radius:8px;padding:18px;min-width:0;box-shadow:0 2px 6px #10274b03;}
+  .chart-card.wide{grid-column:span 6;}.chart-card:nth-child(5){order:-2;}.chart-card:nth-child(1),.chart-card:nth-child(2){order:-1;}.chart-card:nth-child(6){order:0;}.chart-card:nth-child(3),.chart-card:nth-child(4){order:1;}
+  .chart-title{font-size:12px;font-weight:650;margin-bottom:18px;}.chart-title .dot{width:5px;height:5px;}.chart-wrap{height:220px;}.chart-card.wide .chart-wrap{height:220px!important;}
+  .chart-card>div:last-child:not(.chart-wrap):not(.chart-title){font-size:10px!important;line-height:1.6!important;color:#8694a9!important;}
+  .table-card{border-radius:8px;padding:20px;margin-bottom:24px;min-width:0;box-shadow:0 2px 6px #10274b03;}
+  .table-wrap{max-height:540px;overflow:auto;border:1px solid var(--border);border-radius:6px;}
+  table{font-size:11px;white-space:nowrap;}th{background:#f5f8fe;color:#526582;font-size:10px;text-transform:none;letter-spacing:0;padding:12px;position:sticky;top:0;z-index:1;}td{padding:11px 12px;border-color:#eff3f9;}tbody tr:nth-child(even){background:#fafcff;}tr:hover td{background:#eff5ff;}
+  .status-pill{border-radius:4px;font-size:10px;font-weight:500;padding:4px 7px;}
+  .tabs{gap:4px;flex-wrap:wrap;}.tab{background:#f5f8fe;border-color:transparent;font-size:11px;border-radius:5px;padding:8px 12px;}.tab.active{background:#0866ff;border-color:#0866ff;}
+  .table-search{width:250px;max-width:100%;border-radius:5px;background:#fff;font-size:11px;height:34px;}
+  .table-note{font-size:10px;color:var(--muted);margin-top:12px;line-height:1.5;}
+  .pivot-controls{gap:7px;}.pivot-select{font-size:11px;padding:7px;background:#fff;border-radius:5px;max-width:100%;}
+  .export-card{border-radius:8px;padding:19px 20px;box-shadow:none;}.export-card .ec-info{font-size:11px;line-height:1.8;max-width:420px;}.exp-btn{font-size:11px;padding:9px 12px;border-radius:5px;}.exp-btn:hover{background:#0051d7;border-color:#0051d7;box-shadow:none;}.exp-btn.blue,.exp-btn.alt{background:#fff;border-color:#dbe5f3;color:#366195;}.exp-btn.blue:hover,.exp-btn.alt:hover{background:#edf4ff;border-color:#abcaff;}
+  .error-box{background:#fff0f2;color:#a62f46;border-color:#f6c4cf;}.error-box code{background:#ffe4e9;}
+  @media(min-width:1700px){.kpi-card{min-height:112px;}.chart-wrap,.chart-card.wide .chart-wrap{height:260px!important;}}
+  @media(max-width:1250px){:root{--sidebar:185px;}.header{align-items:flex-start;}.header-right{max-width:285px;}.chart-card,.chart-card.wide{grid-column:span 6;}.chart-card:nth-child(n){order:0;}.kpi-card{padding-left:50px;padding-right:10px;}.kpi-icon{left:10px;width:29px;height:29px;}.kpi-value{font-size:21px;}.header,.container{padding-left:20px;padding-right:20px;}.filter-panel{margin-left:20px;margin-right:20px;}}
+  @media(max-width:900px){:root{--sidebar:170px;}.brand{padding:0 16px;}.brand strong{font-size:18px;}.side-nav a{font-size:11px;padding:12px 10px;gap:9px;}.header{flex-direction:column;gap:13px;}.header-right{max-width:none;justify-content:flex-start;}.kpi-card,.kpi-card:nth-last-child(-n+3){grid-column:span 6;}.kpi-card:last-child{grid-column:span 12;}.filter-group{flex-basis:135px;}.section-tag{display:none;}}
+  @media(max-width:650px){html{scroll-padding-top:12px;}.sidebar{position:static;width:100%;background:#102b4b;}.brand{height:60px;background:#102b4b;color:white;border:0;padding:0 16px;}.brand small{color:#93acc9;}.brand-mark{height:30px;width:30px;font-size:19px;}.nav-label,.sidebar-footer{display:none;}.side-nav{flex-direction:row;overflow:auto;padding:0 10px 10px;gap:5px;}.side-nav a{flex-shrink:0;padding:9px 11px;}.side-nav svg{width:15px;height:15px;}.workspace{margin-left:0;}.header{padding:20px 16px;}.header h1{font-size:22px;}.header-subtitle{font-size:11px;}.filter-panel{margin:15px 12px 0;padding:13px;flex-direction:row;gap:10px;}.filter-group{flex:1 1 calc(50% - 10px);}.results-badge{flex-basis:100%;}.container{padding:16px 12px 28px;}.kpi-grid{gap:9px;}.kpi-card{min-height:111px;padding:15px 10px 12px 45px;}.kpi-icon{left:9px;width:27px;height:27px;font-size:14px;}.kpi-value{font-size:21px;}.kpi-label,.kpi-sub{font-size:9px;}.chart-card,.chart-card.wide{grid-column:1/-1;}.table-card{padding:14px;}.table-header{gap:12px;}.table-search{width:100%;}.pivot-controls{width:100%;}.pivot-select{flex:1 1 130px;}.export-actions{width:100%;}.exp-btn{flex:1 1 140px;justify-content:center;}.section-heading p{line-height:1.6;}}
+  /* Keep navigation and actions visible while the page content scrolls. */
+  html{scroll-padding-top:calc(var(--sticky-header-height, 64px) + 16px);}
+  .header{position:sticky;top:0;z-index:10;box-shadow:0 3px 12px #10274b08;}
+  .header h1{line-height:1.2;}
+  .header-subtitle{line-height:1.4;}
+  .sidebar{overflow-y:auto;}
+  .chart-wrap canvas{max-width:100%;}
+  @media(max-width:650px){
+    .header{min-height:0;padding:10px 16px;gap:8px;}
+    .header h1{font-size:18px;}
+    .header-subtitle{display:none;}
+    .header-right{gap:6px;}
+    .refresh-btn{padding:7px 10px;}
+  }
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto;}*,*::before,*::after{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+<aside class="sidebar" aria-label="Dashboard navigation">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">a</span><div><strong>alpino<span style="color:#0866ff">.</span></strong><small>Nimbus Shipping</small></div></div>
+  <div class="nav-label">Workspace</div>
+  <nav class="side-nav">
+    <a href="#overview" class="active" aria-current="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Z M9 20v-8h6v8"/></svg>Overview</a>
+    <a href="#records"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4Z M3 7l9 5 9-5 M12 12v9 M7 5l10 5"/></svg>Shipment &amp; Order Data</a>
+    <a href="#analysis"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V4 M4 20h17 M9 16v-5 M14 16V7 M19 16V3"/></svg>Pivot Analysis</a>
+    <a href="#exports"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12 m-4-4 4 4 4-4 M4 16v5h16v-5"/></svg>Export Reports</a>
+  </nav>
+  <div class="sidebar-footer"><strong>Alpino Logistics</strong>Orders, shipments &amp; insights</div>
+</aside>
+<main class="workspace" id="overview">
+
+<!-- HEADER -->
+<div class="header">
+  <div><h1>Shipment Overview</h1><p class="header-subtitle">Your orders, deliveries and shipping costs in one place.</p></div>
+  <div class="header-right">
+    <button class="refresh-btn" onclick="refreshNew()" title="Quick refresh: syncs recent orders (3 days) and shipments (5 days) in ~20 seconds">↻ Refresh New</button>
+    <button class="refresh-btn deep-sync-btn" onclick="triggerDeepSync()" title="Sync shipment statuses for the Deep Lookback (Days) setting, in weekly stages">🔍 Deep Sync</button>
+  </div>
+</div>
+
+<!-- FILTER PANEL -->
+<div class="filter-panel">
+  <div class="filter-group">
+    <label>📅 Date From</label>
+    <input type="date" id="f-date-from" aria-label="Date From" onchange="onDateFilterChange()"/>
+  </div>
+  <div class="filter-group">
+    <label>📅 Date To</label>
+    <input type="date" id="f-date-to" aria-label="Date To" onchange="onDateFilterChange()"/>
+  </div>
+  <div class="filter-sep"></div>
+  <div class="filter-group">
+    <label>🚛 Courier</label>
+    <select id="f-courier" aria-label="Courier" onchange="applyFilters()">
+      <option value="">All Couriers</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>💳 Payment Type</label>
+    <select id="f-payment" aria-label="Payment Type" onchange="applyFilters()">
+      <option value="">All</option>
+      <option value="prepaid">Prepaid</option>
+      <option value="cod">COD</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>📦 Shipment Status</label>
+    <select id="f-status" aria-label="Shipment Status" onchange="applyFilters()">
+      <option value="">All Statuses</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>🏭 Warehouse</label>
+    <select id="f-warehouse" aria-label="Warehouse" onchange="applyFilters()">
+      <option value="">All Warehouses</option>
+    </select>
+  </div>
+  <div class="filter-sep"></div>
+  <button class="clear-btn" onclick="clearFilters()">✕ Clear Filters</button>
+  <div class="results-badge" id="results-badge"></div>
+</div>
+
+<div class="container">
+  <div class="load-status" role="status"><span class="status-dot" aria-hidden="true"></span><span id="last-updated">Loading...</span></div>
+
+  <!-- KPI CARDS -->
+  <div class="section-heading"><div><h2>Shipping at a glance</h2><p>Status cards show all statuses within the selected date, courier, payment and warehouse filters.</p></div><span class="section-tag">Shipment overview</span></div>
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="loader" style="grid-column:1/-1"><div class="spinner"></div><p>Fetching data...</p></div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-grid" id="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title"><span class="dot" style="background:var(--accent)"></span>Shipment Status</div>
+      <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:10px;line-height:1.4;">Shows the volume and percentage share of shipments grouped by their tracking status (e.g. Delivered, RTO, In Transit, Pending) for the filtered period.</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span class="dot" style="background:var(--accent4)"></span>Payment Type</div>
+      <div class="chart-wrap"><canvas id="paymentChart"></canvas></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:10px;line-height:1.4;">Displays the ratio of Cash on Delivery (COD) versus Prepaid orders. Calculated using distinct order numbers to prevent duplication from multi-item rows.</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span class="dot" style="background:var(--accent3)"></span>Top Couriers</div>
+      <div class="chart-wrap"><canvas id="courierChart"></canvas></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:10px;line-height:1.4;">Ranks your shipping partners by total shipment volume. Shows the top 8 couriers matching your active date, warehouse, and shipment filters.</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span class="dot" style="background:#e879f9"></span>State-wise Shipments</div>
+      <div class="chart-wrap"><canvas id="stateChart"></canvas></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:10px;line-height:1.4;">Ranks the top 8 customer shipping states by shipment count. Useful for analyzing geographic order distribution and high-density delivery regions.</div>
+    </div>
+    <div class="chart-card wide">
+      <div class="chart-title"><span class="dot" style="background:var(--accent2)"></span>Daily Trend</div>
+      <div class="chart-wrap" style="height:180px"><canvas id="trendChart"></canvas></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:10px;line-height:1.4;">Tracks daily order counts (unique orders) over the selected date range. Helps spot order volume trends, weekday patterns, and peak shopping days.</div>
+    </div>
+    <div class="chart-card wide">
+      <div class="chart-title"><span class="dot" style="background:#38bdf8"></span>Daily Order Revenue ₹</div>
+      <div class="chart-wrap" style="height:180px"><canvas id="revenueChart"></canvas></div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:10px;line-height:1.4;">Visualizes daily sales revenue calculated as the sum of item-level transactions (<code>Product Price × Product Qty</code>) matching your active filters.</div>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-card" id="records">
+    <div class="table-header">
+      <div class="tabs">
+        <button class="tab active" id="tab-shipments" onclick="switchTab('shipments', this)">📦 Shipments</button>
+        <button class="tab" id="tab-orders" onclick="switchTab('orders', this)">🛒 Orders</button>
+        <button class="tab" id="tab-charges" onclick="switchTab('charges', this)">💸 Shipment Charges (<span id="tab-charges-count">0</span>)</button>
+      </div>
+      <input class="table-search" type="text" placeholder="Search AWB, order, courier..." id="tableSearch" aria-label="Search records" oninput="renderTable()"/>
+    </div>
+    <div class="table-wrap" id="table-wrap">
+      <table id="mainTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"><tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+    <p class="table-note">Up to 150 matching rows are shown. Shipment and order exports include all records matching the top filters; table search only changes this view. The charges tab shows all loaded charge records.</p>
+  </div>
+
+  <!-- PIVOT TABLE ANALYSIS -->
+  <div class="table-card" id="analysis">
+    <div class="table-header">
+      <div class="chart-title" style="margin:0"><span class="dot" style="background:var(--accent3)"></span>📊 Pivot Table Analysis</div>
+      <div class="pivot-controls">
+        <select id="p-row" aria-label="Pivot row" class="pivot-select" onchange="renderPivot()">
+          <option value="courier_name" selected>Row: Courier Name</option>
+          <option value="warehouse_name">Row: Warehouse</option>
+          <option value="payment_type">Row: Payment Type</option>
+          <option value="shipping_state">Row: Customer State</option>
+          <option value="status">Row: Shipment Status</option>
+        </select>
+        <select id="p-col" aria-label="Pivot column" class="pivot-select" onchange="renderPivot()">
+          <option value="status" selected>Col: Shipment Status</option>
+          <option value="payment_type">Col: Payment Type</option>
+          <option value="courier_name">Col: Courier Name</option>
+        </select>
+        <select id="p-val" aria-label="Pivot value" class="pivot-select" onchange="renderPivot()">
+          <option value="count" selected>Val: Shipments Count</option>
+          <option value="revenue">Val: Total Revenue (₹)</option>
+          <option value="aov">Val: Average Order Value (₹)</option>
+          <option value="charges">Val: Total Shipping Charges (₹)</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="pivotTable" style="margin-top:10px;">
+        <thead id="pivotHead"></thead>
+        <tbody id="pivotBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="table-note">Pivot revenue and average order value count distinct matched orders. Orders spanning multiple groups appear in each group, but only once in totals; group revenues may therefore not add up to the grand total.</p>
+
+  <!-- EXPORT SECTION -->
+  <div class="section-heading" id="exports"><div><h2>Export reports</h2><p>Take your filtered data with you.</p></div><span class="section-tag">Excel · .xlsx</span></div>
+  <div class="export-card">
+    <div class="ec-info">
+      Download <strong>clean, de-duplicated</strong> Data as an Excel (.xlsx) file. Exports respect your current filters (date, courier, status, warehouse).
+    </div>
+    <div class="export-actions">
+      <button class="exp-btn" onclick="exportShipmentsExcel()">Export Clean Shipments</button>
+      <button class="exp-btn blue" onclick="exportOrdersExcel()">Export Orders</button>
+      <button class="exp-btn alt" onclick="exportPivotExcel()">Export Pivot Table</button>
+    </div>
+  </div>
+
+
+</div>
+</main>
+
+<script>
+const CACHE_START = '2026-04-01'; // earliest date we ever load
+
+// ── IN-MEMORY CACHE ────────────────────────────────
+// All raw data is loaded ONCE and cached here.
+// Date filter just slices the cache — no API call.
+// Refresh only fetches NEW records via Apps Script server functions.
+let rawShipments = [], rawOrders = [], rawWarehouses = [], rawCharges = [];
+let filteredShipments = [], filteredOrders = [];
+let lastLoadedTo = null;   // tracks how far we've loaded
+let lastLoadedTimestamp = Date.now();
+let lastLoadedDay = todayStr();
+let charts = {};
+let activeTab = 'shipments';
+
+let shipmentSortKey = 'created';
+let shipmentSortAsc = false;
+let orderSortKey = 'order_date';
+let orderSortAsc = false;
+
+function handleSort(key) {
+  if (activeTab === 'shipments') {
+    if (shipmentSortKey === key) {
+      shipmentSortAsc = !shipmentSortAsc;
+    } else {
+      shipmentSortKey = key;
+      shipmentSortAsc = true;
+    }
+  } else {
+    if (orderSortKey === key) {
+      orderSortAsc = !orderSortAsc;
+    } else {
+      orderSortKey = key;
+      orderSortAsc = true;
+    }
+  }
+  renderTable();
+}
+
+function sortInd(key) {
+  if (activeTab === 'shipments') {
+    if (shipmentSortKey !== key) return ' ⇅';
+    return shipmentSortAsc ? ' ▲' : ' ▼';
+  } else {
+    if (orderSortKey !== key) return ' ⇅';
+    return orderSortAsc ? ' ▲' : ' ▼';
+  }
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function setStatus(msg) {
+  document.getElementById('last-updated').textContent = msg;
+}
+
+// ── DATA ENRICHMENT (JOINS) ─────────────────────────
+// Merges orders and shipments in-memory for rich analysis & pivots
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function isValidId(val) {
+  if (!val) return false;
+  const s = String(val).trim().toLowerCase();
+  return s !== "" && s !== "undefined" && s !== "null" && s !== "0";
+}
+
+function cleanAwb(val) {
+  if (val === null || val === undefined) return "";
+  
+  // 1. If it's a number, handle precision safely
+  if (typeof val === 'number') {
+    if (!isNaN(val) && isFinite(val)) {
+      if (Math.floor(val) === val) {
+        val = val.toFixed(0);
+      } else {
+        val = String(val);
+      }
+    } else {
+      return "";
+    }
+  }
+
+  // 2. Strip all whitespace, non-breaking spaces (\u00A0), zero-width characters, tabs, newlines
+  let s = String(val).replace(/[\s\u00A0\u200B\uFEFF\r\n\t]+/g, "").trim();
+  if (!s) return "";
+
+  // 3. Strip surrounding quotes, apostrophes (e.g. '143719240075810 or "143719240075810")
+  s = s.replace(/^['"`]+|['"`]+$/g, "");
+
+  // 4. Strip thousand commas (e.g. 143,719,240,075,810)
+  s = s.replace(/,/g, "");
+
+  // 5. Handle scientific notation (e.g. 1.53619e+14 or 1.53619240075810E+14)
+  if (/^[-+]?\d+(\.\d+)?[eE][-+]?\d+$/.test(s)) {
+    const num = Number(s);
+    if (!isNaN(num) && isFinite(num)) {
+      s = num.toFixed(0);
+    }
+  }
+
+  // 6. Strip trailing decimal zeros (e.g. 143719240075810.0, .00, .000)
+  if (s.indexOf('.') !== -1) {
+    const parts = s.split('.');
+    if (/^0*$/.test(parts[1])) {
+      s = parts[0];
+    }
+  }
+
+  // 7. Uppercase standard letters
+  return s.toUpperCase();
+}
+
+function cleanOrd(val) {
+  if (!val) return "";
+  return String(val).toLowerCase().replace(/[-_#\s/]+/g, "").trim();
+}
+
+function enrichData() {
+  const orderRevenueById = {};
+  const authoritativeAmounts = {};
+  const ordersById = {};
+  const ordersByNum = {};
+  
+  rawOrders.forEach(o => {
+    const idKey = isValidId(o.order_id) ? String(o.order_id).toLowerCase().trim() : "";
+    const numKey = isValidId(o.order_number) ? String(o.order_number).toLowerCase().trim() : "";
+    
+    if (idKey) ordersById[idKey] = o;
+    if (numKey) ordersByNum[numKey] = o;
+    
+    const revenueKey = idKey || numKey;
+    if (revenueKey) {
+      if (o.order_amount !== null && o.order_amount !== undefined && o.order_amount !== "" && Number.isFinite(Number(o.order_amount))) authoritativeAmounts[revenueKey] = Number(o.order_amount);
+      // Calculate item total: price * qty (default qty to 1 if empty)
+      const itemPrice = parseFloat(o.product_price) || 0;
+      const itemQty = (o.product_qty !== undefined && o.product_qty !== null && String(o.product_qty).trim() !== "") ? (parseFloat(o.product_qty) || 0) : 1;
+      const itemTotal = itemPrice * itemQty;
+      orderRevenueById[revenueKey] = (orderRevenueById[revenueKey] || 0) + itemTotal;
+    }
+  });
+
+  Object.keys(authoritativeAmounts).forEach(key => { orderRevenueById[key] = authoritativeAmounts[key]; });
+
+  const shipmentsById = {};
+  const shipmentsByNum = {};
+  rawShipments.forEach(s => {
+    const idKey = isValidId(s.order_id) ? String(s.order_id).toLowerCase().trim() : "";
+    const numKey = isValidId(s.order_number) ? String(s.order_number).toLowerCase().trim() : "";
+    
+    if (idKey) shipmentsById[idKey] = s;
+    if (numKey) shipmentsByNum[numKey] = s;
+  });
+
+  const warehouseMap = {};
+  rawWarehouses.forEach(w => {
+    warehouseMap[String(w.warehouse_id)] = w.name || w.warehouse_name;
+  });
+
+  rawShipments.forEach(s => {
+    s.total_charge = 0; s.freight_charge = 0; s.cod_charge = 0; s.rto_charge = 0;
+    s.charge_matched = false;
+  });
+  const chargeIndexes = {awb: new Map(), shipment: new Map(), order: new Map(), number: new Map()};
+  const addIndex = (map, key, shipment) => {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(shipment);
+  };
+  rawShipments.forEach(s => {
+    const awb = cleanAwb(s.awb_number);
+    addIndex(chargeIndexes.awb, awb, s);
+    addIndex(chargeIndexes.shipment, String(s.shipment_id || '').trim(), s);
+    addIndex(chargeIndexes.order, String(s.order_id || '').trim().toLowerCase(), s);
+    addIndex(chargeIndexes.number, cleanOrd(s.order_number), s);
+  });
+  rawCharges.forEach(c => {
+    c.matched_shipment_id = null;
+    c.match_status = 'Unmatched';
+    let candidates;
+    const awb = cleanAwb(c.awb_number), shipId = String(c.shipment_id || '').trim();
+    const order = String(c.order_id || '').trim().toLowerCase();
+    // Strong identifiers never fall back to an unrelated shipment of the same order.
+    if (awb) candidates = chargeIndexes.awb.get(awb);
+    else if (shipId) candidates = chargeIndexes.shipment.get(shipId);
+    else if (order) candidates = chargeIndexes.order.get(order) || chargeIndexes.number.get(cleanOrd(order));
+    if (!candidates || candidates.size !== 1) {
+      if (candidates && candidates.size > 1) c.match_status = 'Ambiguous';
+      return;
+    }
+    const shipment = [...candidates][0];
+    if (shipId && String(shipment.shipment_id || '').trim() !== shipId) { c.match_status = 'Conflicting identifiers'; return; }
+    c.matched_shipment_id = shipment.shipment_id;
+    c.match_status = 'Matched';
+    shipment.charge_matched = true;
+    shipment.total_charge += c.total_charge !== null && c.total_charge !== undefined
+      ? Number(c.total_charge) : (c.freight_charge + c.cod_charge + c.rto_charge);
+    shipment.freight_charge += c.freight_charge;
+    shipment.cod_charge += c.cod_charge;
+    shipment.rto_charge += c.rto_charge;
+  });
+
+  // Enrich shipments
+  rawShipments.forEach(s => {
+    const idKey = isValidId(s.order_id) ? String(s.order_id).toLowerCase().trim() : "";
+    const numKey = isValidId(s.order_number) ? String(s.order_number).toLowerCase().trim() : "";
+    const o = (idKey && ordersById[idKey]) || (numKey && ordersByNum[numKey]);
+    
+    const revenueKey = (o && isValidId(o.order_id)) ? String(o.order_id).toLowerCase().trim() : ((o && isValidId(o.order_number)) ? String(o.order_number).toLowerCase().trim() : "");
+    s.order_amount = (o && revenueKey) ? (orderRevenueById[revenueKey] || 0) : 0;
+    s.revenue_order_key = revenueKey;
+    s.shipping_state = o ? (o.shipping_state || '') : '';
+    s.shipping_city = o ? (o.shipping_city || '') : '';
+    s.warehouse_name = warehouseMap[String(s.warehouse_id)] || ('Warehouse ' + s.warehouse_id);
+
+    // If either order or shipment is cancelled/void, force Cancelled status
+    let status = s.status || '';
+    if (o) {
+      const oStat = (o.status || '').toLowerCase();
+      const sStat = (s.status || '').toLowerCase();
+      if (oStat.includes('cancel') || oStat.includes('void') || sStat.includes('cancel') || sStat.includes('void')) {
+        status = 'Cancelled';
+      }
+    }
+    s.status = status;
+
+
+  });
+
+  // Enrich orders
+  rawOrders.forEach(o => {
+    const idKey = isValidId(o.order_id) ? String(o.order_id).toLowerCase().trim() : "";
+    const numKey = isValidId(o.order_number) ? String(o.order_number).toLowerCase().trim() : "";
+    const s = (idKey && shipmentsById[idKey]) || (numKey && shipmentsByNum[numKey]);
+    
+    o.courier_name = s ? (s.courier_name || '') : '';
+    o.warehouse_id = s ? (s.warehouse_id || '') : '';
+    o.warehouse_name = s ? (warehouseMap[String(s.warehouse_id)] || ('Warehouse ' + s.warehouse_id)) : '';
+    o.payment_type = (o.payment_method || '').toLowerCase() === 'cod' ? 'COD' : 'Prepaid';
+    
+    // Resolve order status: check both order status and shipment status
+    let resolvedStatus = o.status || '';
+    if (s) {
+      const oStat = (o.status || '').toLowerCase();
+      const sStat = (s.status || '').toLowerCase();
+      if (oStat.includes('cancel') || oStat.includes('void') || sStat.includes('cancel') || sStat.includes('void')) {
+        resolvedStatus = 'Cancelled';
+      } else if (s.status) {
+        // If not cancelled, prefer shipment status for active shipments (e.g. Delivered, In Transit)
+        resolvedStatus = s.status;
+      }
+    }
+    o.status = resolvedStatus;
+    
+    const revenueKey = idKey || numKey;
+    o.order_amount = revenueKey ? (orderRevenueById[revenueKey] || 0) : 0;
+  });
+}
+
+// ── INITIAL LOAD & BACKGROUND REFRESH ───────────────
+let isLoadingData = false;
+let retryTimer = null;
+
+async function loadAll(isBackground = false, retryCount = 0) {
+  if (isLoadingData) return;
+  isLoadingData = true;
+
+  // If user's browser is currently offline, wait silently
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    isLoadingData = false;
+    setStatus('Offline — waiting for internet connection to reconnect...');
+    return;
+  }
+
+  const today = todayStr();
+  setStatus(isBackground ? 'Updating dashboard in background…' : 'Loading all data… (first load takes a moment)');
+
+  // Only show blocking loading indicators on initial load when no data exists yet
+  if (!isBackground && rawShipments.length === 0) {
+    document.getElementById('kpi-grid').innerHTML =
+      '<div class="loader" style="grid-column:1/-1"><div class="spinner"></div><p>Loading all records from Google Sheets...</p></div>';
+    document.getElementById('tableBody').innerHTML =
+      '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">Loading...</td></tr>';
+  }
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      isLoadingData = false;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+
+      try {
+        rawShipments  = (res.shipments || []).map(r => ({
+          order_number: r[0],
+          created: r[1],
+          awb_number: r[2],
+          courier_name: r[3],
+          warehouse_id: r[4],
+          status: r[5],
+          shipment_info: r[6],
+          payment_type: r[7],
+          order_id: r[8],
+          shipment_id: r[9]
+        }));
+        
+        rawOrders     = (res.orders || []).map(r => ({
+          order_number: r[0],
+          order_date: r[1],
+          order_amount: r[2] === null || r[2] === "" ? null : Number(r[2]),
+          payment_method: r[3],
+          shipping_fname: r[4],
+          shipping_lname: r[5],
+          shipping_city: r[6],
+          shipping_state: r[7],
+          status: r[8],
+          product_qty: parseFloat(r[9]) || 0,
+          product_price: parseFloat(r[10]) || 0,
+          order_id: r[11]
+        }));
+
+        rawWarehouses = (res.warehouses || []).map(r => ({
+          warehouse_id: r[0],
+          name: r[1]
+        }));
+
+        rawCharges = (res.charges || []).map(r => ({
+          awb_number: r[0],
+          total_charge: r[1] === null || r[1] === "" ? null : Number(r[1]),
+          freight_charge: parseFloat(r[2]) || 0,
+          cod_charge: parseFloat(r[3]) || 0,
+          rto_charge: parseFloat(r[4]) || 0,
+          order_id: r[5] || "",
+          shipment_id: r[6] || ""
+        }));
+
+        lastLoadedTo  = today;
+        lastLoadedDay = today;
+        lastLoadedTimestamp = Date.now();
+
+        try {
+          localStorage.setItem('alpino_dashboard_cache', JSON.stringify(res));
+        } catch (e) {}
+        if (document.getElementById('tab-charges-count')) {
+          document.getElementById('tab-charges-count').textContent = rawCharges.length;
+        }
+
+        enrichData();
+        populateSlicers();
+        applyFilters();
+
+        const now = new Date().toLocaleTimeString('en-IN');
+        setStatus(`Loaded ${now} — ${rawShipments.length} shipments, ${rawOrders.length} orders, ${rawCharges.length} charges (cached)`);
+      } catch (e) {
+        document.getElementById('kpi-grid').innerHTML = `
+          <div class="error-box" style="grid-column:1/-1">
+            <strong>⚠️ Client-side Processing Error</strong><br><br>
+            Failed to process sheet data.<br>
+            Error: ${escapeHtml(e.message)}<br>
+            Stack: <pre style="font-size:0.75rem;margin-top:5px;white-space:pre-wrap;">${escapeHtml(e.stack)}</pre>
+          </div>`;
+        setStatus(`Process failed: ${escapeHtml(e.message)}`);
+      }
+    })
+    .withFailureHandler(function(e) {
+      isLoadingData = false;
+      let errMsg = "";
+      if (e && e.message) errMsg = e.message;
+      else if (typeof e === 'string') errMsg = e;
+      else if (e) errMsg = JSON.stringify(e);
+      else errMsg = "Unknown server or authorization error.";
+
+      const isNetworkGlitch = errMsg.includes("HTTP 0") || errMsg.includes("NetworkError") || errMsg.includes("Failed to fetch");
+
+      // If data is already on screen and a background sync had a network blip, KEEP DATA on screen!
+      if (rawShipments.length > 0) {
+        setStatus(`⚠️ Temporary connection drop (${escapeHtml(errMsg)}). Dashboard data preserved.`);
+        if (!retryTimer) {
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            loadAll(true);
+          }, 15000);
+        }
+        return;
+      }
+
+      // If initial load encountered a network glitch, retry up to 2 times automatically
+      if (isNetworkGlitch && retryCount < 2) {
+        setStatus(`Reconnecting to Google Sheets... (attempt ${retryCount + 1}/2)`);
+        setTimeout(() => loadAll(false, retryCount + 1), 3000);
+        return;
+      }
+
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="error-box" style="grid-column:1/-1">
+          <strong>⚠️ Connection to Google Sheets Lost</strong><br><br>
+          ${isNetworkGlitch ? 'Your browser lost connection to Google servers (network drop, computer sleep, or session timeout).' : 'Please check that your backend is deployed correctly and the sheets contain data.'}<br>
+          <small style="color:var(--muted);display:block;margin:8px 0;">Error detail: ${escapeHtml(errMsg)}</small>
+          <button onclick="loadAll(false)" style="margin-top:10px;background:var(--accent);color:#fff;border:none;padding:7px 16px;border-radius:6px;cursor:pointer;font-weight:600;">↻ Retry Connection</button>
+          <button onclick="location.reload()" style="margin-top:10px;margin-left:8px;background:transparent;color:var(--muted);border:1px solid var(--border);padding:7px 16px;border-radius:6px;cursor:pointer;">⟳ Reload Page</button>
+        </div>`;
+      setStatus(`Load failed: ${escapeHtml(errMsg)}`);
+    })
+    .getRawData();
+}
+
+let pollInterval = null;
+
+function refreshNew() {
+  const btn = document.querySelector('.refresh-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '↻ Syncing...'; }
+  setStatus('Connecting to NimbusPost API... (takes ~15-25 seconds)');
+
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(checkSyncProgress, 2500);
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (btn) { btn.disabled = false; btn.textContent = '↻ Refresh New'; }
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      if (!res || res.status !== 'done') { setStatus('Refresh did not complete. Please retry.'); return; }
+      setStatus(res.message || 'API Sync complete! Reloading fresh data...');
+      loadAll(true);
+    })
+    .withFailureHandler(function(e) {
+      if (btn) { btn.disabled = false; btn.textContent = '↻ Refresh New'; }
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      setStatus(`Refresh failed: ${escapeHtml(e.message)}`);
+      alert(`Sync failed: ${escapeHtml(e.message)}`);
+    })
+    .triggerFastRefresh();
+}
+
+function checkSyncProgress() {
+  google.script.run
+    .withSuccessHandler(function(progress) {
+      if (!progress) return;
+      if (progress.state === "done") {
+        // Wait for the refresh request itself to confirm completion.
+        return;
+      } else if (progress.state === "error") {
+        if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+        const btn = document.querySelector('.refresh-btn');
+        if (btn) { btn.disabled = false; btn.textContent = '↻ Refresh New'; }
+        setStatus('Sync encountered an error. Please check Google Sheets log.');
+      } else {
+        setStatus(progress.details || 'Syncing with NimbusPost...');
+      }
+    })
+    .withFailureHandler(function(e) {
+      console.log("Progress check failed: " + e.message);
+    })
+    .getSyncProgress();
+}
+
+function triggerDeepSync() {
+  const deepBtn = document.querySelector('.deep-sync-btn');
+  const refreshBtn = document.querySelector('.refresh-btn');
+  if (deepBtn) { deepBtn.disabled = true; deepBtn.textContent = 'Syncing...'; }
+  if (refreshBtn) refreshBtn.disabled = true;
+  let totalUpdated = 0, totalAdded = 0;
+  function resetButtons() {
+    if (deepBtn) { deepBtn.disabled = false; deepBtn.textContent = '🔍 Deep Sync'; }
+    if (refreshBtn) refreshBtn.disabled = false;
+  }
+  function runStage(stage, days, anchor) {
+    setStatus('Deep sync: running stage ' + stage + '...');
+    const request = google.script.run
+      .withSuccessHandler(function(res) {
+        totalUpdated += res.updated || 0;
+        totalAdded += res.added || 0;
+        if (!res.done) {
+          if (deepBtn) deepBtn.textContent = 'Syncing (' + res.nextStage + '/' + res.stages + ')...';
+          runStage(res.nextStage, res.days, res.anchor);
+        } else {
+          resetButtons();
+          setStatus(res.days + '-day deep sync complete: ' + totalUpdated + ' updated, ' + totalAdded + ' added. Reloading...');
+          loadAll(true);
+        }
+      })
+      .withFailureHandler(function(error) {
+        resetButtons();
+        setStatus('Deep sync stage ' + stage + ' failed: ' + error.message);
+        alert('Deep sync stage ' + stage + ' failed: ' + error.message);
+      });
+    if (days === undefined) request.syncDeepShipmentsStage(stage);
+    else request.syncDeepShipmentsStage(stage, days, anchor);
+  }
+  runStage(1);
+}
+
+// ── DATE FILTER: instant from cache ────────────────
+function onDateFilterChange() {
+  applyFilters();
+}
+
+// ── SLICERS ────────────────────────────────────────
+function populateSlicers() {
+  // Couriers
+  const couriers = [...new Set(rawShipments.map(s=>s.courier_name).filter(Boolean))].sort();
+  const cSel = document.getElementById('f-courier');
+  const prevCourier = cSel.value;
+  cSel.innerHTML = '<option value="">All Couriers</option>' + couriers.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  if (couriers.includes(prevCourier)) cSel.value = prevCourier;
+
+  // Statuses (Grouped to match KPIs)
+  const sSel = document.getElementById('f-status');
+  const prevStatus = sSel.value;
+  const statusOptions = [
+    'Pending Pickup',
+    'Picked Up',
+    'In Transit',
+    'Out for Delivery',
+    'Delivered',
+    'RTO',
+    'Delivery Exception',
+    'Cancelled'
+  ];
+  sSel.innerHTML = '<option value="">All Statuses</option>' + statusOptions.map(s=>`<option value="${s}">${s}</option>`).join('');
+  if (statusOptions.includes(prevStatus)) sSel.value = prevStatus;
+
+  // Warehouses
+  const wSel = document.getElementById('f-warehouse');
+  const prevWarehouse = wSel.value;
+  const warehouseNames = new Set();
+  rawShipments.forEach(s => {
+    if (s.warehouse_name) warehouseNames.add(s.warehouse_name);
+  });
+  rawWarehouses.forEach(w => {
+    if (w.name) warehouseNames.add(w.name);
+  });
+  const sortedWarehouses = Array.from(warehouseNames).filter(Boolean).sort();
+  wSel.innerHTML = '<option value="">All Warehouses</option>' + sortedWarehouses.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  wSel.value = prevWarehouse;
+}
+
+function clearFilters() {
+  document.getElementById('f-date-from').value = CACHE_START;
+  document.getElementById('f-date-to').value   = todayStr();
+  document.getElementById('f-courier').value   = '';
+  document.getElementById('f-payment').value   = '';
+  document.getElementById('f-status').value    = '';
+  document.getElementById('f-warehouse').value = '';
+  applyFilters();
+}
+
+// ── FILTER LOGIC ───────────────────────────────────
+function applyFilters() {
+  const dateFrom  = document.getElementById('f-date-from').value;
+  const dateTo    = document.getElementById('f-date-to').value;
+  const courier   = document.getElementById('f-courier').value;
+  const payment   = document.getElementById('f-payment').value;
+  const status    = document.getElementById('f-status').value;
+  const warehouse = document.getElementById('f-warehouse').value;
+
+  filteredShipments = rawShipments.filter(s => {
+    if (dateFrom && (s.created||'') < dateFrom) return false;
+    if (dateTo   && (s.created||'') > dateTo)   return false;
+    if (courier  && s.courier_name !== courier)  return false;
+    if (payment  && (s.payment_type||'').toLowerCase() !== payment) return false;
+    if (status   && getGroupedStatus(s.status) !== status)         return false;
+    if (warehouse) {
+      if (s.warehouse_name !== warehouse && String(s.warehouse_id) !== warehouse) return false;
+    }
+    return true;
+  });
+
+  const filteredOrdersRaw = rawOrders.filter(o => {
+    if (dateFrom && (o.order_date||'') < dateFrom) return false;
+    if (dateTo   && (o.order_date||'') > dateTo)   return false;
+    if (payment  && (o.payment_method||'').toLowerCase() !== payment) return false;
+    if (courier  && o.courier_name !== courier) return false;
+    if (status   && getGroupedStatus(o.status) !== status) return false;
+    if (warehouse) {
+      if (o.warehouse_name !== warehouse && String(o.warehouse_id) !== warehouse) return false;
+    }
+    return true;
+  });
+
+  const seenOrders = new Set();
+  filteredOrders = [];
+  for (const o of filteredOrdersRaw) {
+    const key = isValidId(o.order_id) ? String(o.order_id).toLowerCase().trim() : (isValidId(o.order_number) ? String(o.order_number).toLowerCase().trim() : "");
+    if (key) {
+      if (seenOrders.has(key)) continue;
+      seenOrders.add(key);
+    }
+    filteredOrders.push(o);
+  }
+
+  const total = activeTab === 'shipments' ? filteredShipments.length : (activeTab === 'charges' ? rawCharges.length : filteredOrders.length);
+  document.getElementById('results-badge').innerHTML = `Showing <span>${total.toLocaleString()}</span> records`;
+
+  renderAll();
+}
+
+// ── RENDER ALL ─────────────────────────────────────
+function renderAll() {
+  buildKPIs(filteredShipments, filteredOrders);
+  buildCharts(filteredShipments, filteredOrders);
+  renderPivot();
+  renderTable();
+}
+
+// ── TAB SWITCH ─────────────────────────────────────
+function switchTab(tab, btn) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+  const total = activeTab === 'shipments' ? filteredShipments.length : (activeTab === 'orders' ? filteredOrders.length : rawCharges.length);
+  document.getElementById('results-badge').innerHTML = `Showing <span>${total.toLocaleString()}</span> records`;
+}
+
+// ── KPIs ───────────────────────────────────────────
+function buildKPIs(shipments, orders) {
+  // To keep the status KPIs (Delivered, RTO, In Transit, Pending) accurate
+  // even when a specific Shipment Status filter is selected, we calculate them
+  // using shipments filtered by all criteria EXCEPT the status dropdown.
+  const dateFrom  = document.getElementById('f-date-from').value;
+  const dateTo    = document.getElementById('f-date-to').value;
+  const courier   = document.getElementById('f-courier').value;
+  const payment   = document.getElementById('f-payment').value;
+  const warehouse = document.getElementById('f-warehouse').value;
+
+  const baseShipments = rawShipments.filter(s => {
+    if (dateFrom && (s.created||'') < dateFrom) return false;
+    if (dateTo   && (s.created||'') > dateTo)   return false;
+    if (courier  && s.courier_name !== courier)  return false;
+    if (payment  && (s.payment_type||'').toLowerCase() !== payment) return false;
+    if (warehouse) {
+      if (s.warehouse_name !== warehouse && String(s.warehouse_id) !== warehouse) return false;
+    }
+    return true;
+  });
+
+  const total     = shipments.length;
+  const baseTotal = baseShipments.length;
+
+  let delivered = 0, rto = 0, pendingPickup = 0, cancelled = 0, picked = 0, outForDelivery = 0, inTransit = 0, exceptions = 0;
+
+  baseShipments.forEach(s => {
+    const grp = getGroupedStatus(s.status);
+    if (grp === 'Cancelled') {
+      cancelled++;
+    } else if (grp === 'RTO') {
+      rto++;
+    } else if (grp === 'Delivery Exception') {
+      exceptions++;
+    } else if (grp === 'Delivered') {
+      delivered++;
+    } else if (grp === 'Out for Delivery') {
+      outForDelivery++;
+    } else if (grp === 'In Transit') {
+      inTransit++;
+    } else if (grp === 'Picked Up') {
+      picked++;
+    } else {
+      pendingPickup++;
+    }
+  });
+
+  const delRate           = baseTotal ? ((delivered/baseTotal)*100).toFixed(1) : 0;
+  const rtoRate           = baseTotal ? ((rto/baseTotal)*100).toFixed(1) : 0;
+  const pendingPickupRate = baseTotal ? ((pendingPickup/baseTotal)*100).toFixed(1) : 0;
+  const pickedRate        = baseTotal ? ((picked/baseTotal)*100).toFixed(1) : 0;
+  const inTransitRate     = baseTotal ? ((inTransit/baseTotal)*100).toFixed(1) : 0;
+  const ofdRate           = baseTotal ? ((outForDelivery/baseTotal)*100).toFixed(1) : 0;
+  const cancelledRate     = baseTotal ? ((cancelled/baseTotal)*100).toFixed(1) : 0;
+  
+  const revenue   = orders.reduce((a,o)=>a+parseFloat(o.order_amount||0),0);
+  const cod       = orders.filter(o=>(o.payment_method||'').toLowerCase()==='cod').length;
+  const prepaid   = orders.filter(o=>(o.payment_method||'').toLowerCase()==='prepaid').length;
+  const avgOrder  = orders.length ? (revenue/orders.length).toFixed(0) : 0;
+
+  const totalCharges = shipments.reduce((sum, s) => sum + parseFloat(s.total_charge || 0), 0);
+  const matchedChargesCount = shipments.filter(s => s.charge_matched).length;
+  const avgCharge = matchedChargesCount ? (totalCharges / matchedChargesCount).toFixed(0) : 0;
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card c1"><div class="kpi-label">Total Shipments</div><div class="kpi-value">${fmt(total)}</div><div class="kpi-sub">Filtered period</div><div class="kpi-icon">📊</div></div>
+    <div class="kpi-card c8"><div class="kpi-label">Pending Pickup</div><div class="kpi-value">${fmt(pendingPickup)}</div><div class="kpi-sub">${pendingPickupRate}% of total</div><div class="kpi-icon">⏳</div></div>
+    <div class="kpi-card c10"><div class="kpi-label">Picked Up</div><div class="kpi-value">${fmt(picked)}</div><div class="kpi-sub">${pickedRate}% of total</div><div class="kpi-icon">📦</div></div>
+    <div class="kpi-card c5"><div class="kpi-label">In Transit</div><div class="kpi-value">${fmt(inTransit)}</div><div class="kpi-sub">${inTransitRate}% of total</div><div class="kpi-icon">🚛</div></div>
+    <div class="kpi-card c11"><div class="kpi-label">Out for Delivery</div><div class="kpi-value">${fmt(outForDelivery)}</div><div class="kpi-sub">${ofdRate}% of total</div><div class="kpi-icon">🛵</div></div>
+    <div class="kpi-card c3"><div class="kpi-label">Delivered</div><div class="kpi-value">${fmt(delivered)}</div><div class="kpi-sub">${delRate}% delivery rate</div><div class="kpi-icon">✅</div></div>
+    <div class="kpi-card c2"><div class="kpi-label">RTO</div><div class="kpi-value">${fmt(rto)}</div><div class="kpi-sub">${rtoRate}% RTO rate</div><div class="kpi-icon">↩️</div></div>
+    <div class="kpi-card c9"><div class="kpi-label">Cancelled</div><div class="kpi-value">${fmt(cancelled)}</div><div class="kpi-sub">${cancelledRate}% cancelled</div><div class="kpi-icon">❌</div></div>
+    <div class="kpi-card c2"><div class="kpi-label">Delivery Exceptions</div><div class="kpi-value">${fmt(exceptions)}</div><div class="kpi-sub">Undelivered / failed attempts</div></div>
+    <div class="kpi-card c4"><div class="kpi-label">Total Orders</div><div class="kpi-value">${fmt(orders.length)}</div><div class="kpi-sub">COD: ${fmt(cod)} | Prepaid: ${fmt(prepaid)}</div><div class="kpi-icon">🛒</div></div>
+    <div class="kpi-card c6"><div class="kpi-label">Order Revenue</div><div class="kpi-value" style="font-size:1.3rem">${fmtINR(revenue)}</div><div class="kpi-sub">Avg ₹${Number(avgOrder).toLocaleString('en-IN')} / order</div><div class="kpi-icon">💰</div></div>
+    <div class="kpi-card c7"><div class="kpi-label">Shipping Charges</div><div class="kpi-value" style="font-size:1.3rem">${fmtINR(totalCharges)}</div><div class="kpi-sub">Avg ₹${Number(avgCharge).toLocaleString('en-IN')} / shipment • ${matchedChargesCount} matched</div><div class="kpi-icon">💸</div></div>
+  `;
+}
+
+// ── CHARTS ─────────────────────────────────────────
+function dc(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+// Alpino brand chart palette
+const COLORS = ['#0866ff','#0cbd89','#ffbf38','#9472f4','#ed6379','#45b8e8','#779cff','#3cd4ad','#d2b0ff','#9baac1'];
+const TICK = '#70809b';   // muted axis tick color (dark on light)
+const GRID = '#e7edf6';   // light gridlines
+const CARD_BG = '#FFFFFF'; // chart segment border (matches card)
+const CHART_OPTS = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{labels:{color:TICK,font:{size:11},boxWidth:12}}},
+};
+
+function buildCharts(shipments, orders) {
+  // Status donut
+  const sc = {};
+  shipments.forEach(s=>{const k=s.status||'Unknown';sc[k]=(sc[k]||0)+1;});
+  const sL = Object.keys(sc).sort((a,b)=>sc[b]-sc[a]);
+  dc('statusChart');
+  charts.statusChart = new Chart(document.getElementById('statusChart'),{
+    type:'doughnut',
+    data:{labels:sL,datasets:[{data:sL.map(k=>sc[k]),backgroundColor:COLORS,borderWidth:2,borderColor:CARD_BG}]},
+    options:{...CHART_OPTS,plugins:{legend:{position:'right',labels:{color:TICK,font:{size:10},boxWidth:10}}}}
+  });
+
+  // Payment pie
+  const cod=orders.filter(o=>(o.payment_method||'').toLowerCase()==='cod').length;
+  const pre=orders.filter(o=>(o.payment_method||'').toLowerCase()==='prepaid').length;
+  const oth=orders.length-cod-pre;
+  dc('paymentChart');
+  charts.paymentChart = new Chart(document.getElementById('paymentChart'),{
+    type:'pie',
+    data:{labels:['COD','Prepaid','Other'],datasets:[{data:[cod,pre,oth],backgroundColor:['#ffbf38','#0cbd89','#9baac1'],borderWidth:2,borderColor:CARD_BG}]},
+    options:{...CHART_OPTS,plugins:{legend:{position:'right',labels:{color:TICK,font:{size:10},boxWidth:10}}}}
+  });
+
+  // Courier bar
+  const cc={};
+  shipments.forEach(s=>{const k=s.courier_name||'Unknown';cc[k]=(cc[k]||0)+1;});
+  const cs=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  dc('courierChart');
+  charts.courierChart = new Chart(document.getElementById('courierChart'),{
+    type:'bar',
+    data:{labels:cs.map(x=>x[0]),datasets:[{label:'Shipments',data:cs.map(x=>x[1]),backgroundColor:'#0866ff',borderRadius:5}]},
+    options:{...CHART_OPTS,plugins:{legend:{display:false}},scales:{x:{ticks:{color:TICK,font:{size:10}},grid:{color:GRID}},y:{ticks:{color:TICK},grid:{color:GRID}}}}
+  });
+
+  // Daily trend
+  const dateFrom = document.getElementById('f-date-from').value || CACHE_START;
+  const dateTo   = document.getElementById('f-date-to').value   || todayStr();
+  const days     = datesBetween(dateFrom, dateTo);
+
+  const dC={}, dR={};
+  days.forEach(d=>{dC[d]=0;dR[d]=0;});
+  orders.forEach(o=>{
+    const d=o.order_date||'';
+    if(dC[d]!==undefined){dC[d]++;dR[d]+=parseFloat(o.order_amount||0);}
+  });
+
+  const maxLabels = 20;
+  const step = Math.ceil(days.length / maxLabels);
+  const labels = days.map((d,i) => i % step === 0 ? d.slice(5) : '');
+
+  dc('trendChart');
+  charts.trendChart = new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{labels:labels,datasets:[{label:'Orders',data:days.map(d=>dC[d]),borderColor:'#0866ff',backgroundColor:'rgba(8,102,255,.08)',tension:.4,fill:true,pointRadius:2}]},
+    options:{...CHART_OPTS,plugins:{legend:{display:false}},scales:{x:{ticks:{color:TICK,font:{size:10},maxRotation:45},grid:{color:GRID}},y:{ticks:{color:TICK},grid:{color:GRID}}}}
+  });
+
+  dc('revenueChart');
+  charts.revenueChart = new Chart(document.getElementById('revenueChart'),{
+    type:'bar',
+    data:{labels:labels,datasets:[{label:'Revenue ₹',data:days.map(d=>dR[d]),backgroundColor:'rgba(12,189,137,.8)',borderRadius:4}]},
+    options:{...CHART_OPTS,plugins:{legend:{display:false}},scales:{x:{ticks:{color:TICK,font:{size:10},maxRotation:45},grid:{color:GRID}},y:{ticks:{color:TICK,callback:v=>'₹'+v.toLocaleString('en-IN')},grid:{color:GRID}}}}
+  });
+
+  // State-wise shipments
+  const scCounts = {};
+  shipments.forEach(s => {
+    const state = (s.shipping_state || 'Unknown').trim();
+    scCounts[state] = (scCounts[state] || 0) + 1;
+  });
+  const sortedStates = Object.entries(scCounts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  dc('stateChart');
+  charts.stateChart = new Chart(document.getElementById('stateChart'), {
+    type: 'bar',
+    data: {
+      labels: sortedStates.map(x => x[0]),
+      datasets: [{
+        label: 'Shipments',
+        data: sortedStates.map(x => x[1]),
+        backgroundColor: '#9472f4',
+        borderRadius: 5
+      }]
+    },
+    options: {
+      ...CHART_OPTS,
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: TICK, font: { size: 10 } }, grid: { color: GRID } },
+        y: { ticks: { color: TICK, font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ── DYNAMIC PIVOT TABLE ────────────────────────────
+// Revenue and AOV count each matched order once within each cell or total.
+// An order spanning groups can appear in each group; grand totals deduplicate again.
+function calculatePivotValue(records, valueType) {
+  if (valueType === 'count') return records.length;
+  if (valueType === 'charges') return records.reduce((sum, r) => sum + (Number(r.total_charge) || 0), 0);
+  const seen = new Set();
+  let revenue = 0;
+  records.forEach(r => {
+    const key = r.revenue_order_key;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    revenue += Number(r.order_amount) || 0;
+  });
+  return valueType === 'aov' ? (seen.size ? revenue / seen.size : 0) : revenue;
+}
+
+function renderPivot() {
+  const rowKey = document.getElementById('p-row').value;
+  const colKey = document.getElementById('p-col').value;
+  const valType = document.getElementById('p-val').value;
+
+  const dataset = filteredShipments; // Primary dataset containing joins
+
+  const rowMap = new Set();
+  const colMap = new Set();
+
+  dataset.forEach(item => {
+    let rVal = item[rowKey] || 'N/A';
+    let cVal = item[colKey] || 'N/A';
+    if (rowKey === 'payment_type') rVal = String(rVal).toUpperCase();
+    if (colKey === 'payment_type') cVal = String(cVal).toUpperCase();
+    rowMap.add(rVal);
+    colMap.add(cVal);
+  });
+
+  const rowList = Array.from(rowMap).sort();
+  const colList = Array.from(colMap).sort();
+
+  const cells = {};
+  rowList.forEach(r => {
+    cells[r] = {};
+    colList.forEach(c => {
+      cells[r][c] = [];
+    });
+  });
+
+  dataset.forEach(item => {
+    let rVal = item[rowKey] || 'N/A';
+    let cVal = item[colKey] || 'N/A';
+    if (rowKey === 'payment_type') rVal = String(rVal).toUpperCase();
+    if (colKey === 'payment_type') cVal = String(cVal).toUpperCase();
+    if (cells[rVal] && cells[rVal][cVal]) {
+      cells[rVal][cVal].push(item);
+    }
+  });
+
+  function calcVal(records) {
+    return calculatePivotValue(records, valType);
+  }
+
+  function fmtCell(val) {
+    if (valType === 'count') {
+      return val.toLocaleString('en-IN');
+    } else {
+      return '₹' + val.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    }
+  }
+
+  // Header row
+  const rowLabelText = document.getElementById('p-row').options[document.getElementById('p-row').selectedIndex].text.replace('Row: ', '');
+  let headHtml = `<tr><th>${rowLabelText}</th>`;
+  colList.forEach(c => {
+    headHtml += `<th>${escapeHtml(c)}</th>`;
+  });
+  headHtml += `<th>Total</th></tr>`;
+  document.getElementById('pivotHead').innerHTML = headHtml;
+
+  // Build rows
+  const colTotals = {};
+  colList.forEach(c => { colTotals[c] = []; });
+  let grandRecords = [];
+
+  let bodyHtml = '';
+  if (rowList.length === 0) {
+    bodyHtml = `<tr><td colspan="${colList.length + 2}" style="text-align:center;color:var(--muted);padding:20px;">No records available for Pivot Table</td></tr>`;
+  } else {
+    rowList.forEach(r => {
+      bodyHtml += `<tr><td><strong>${escapeHtml(r)}</strong></td>`;
+      let rowRecords = [];
+      colList.forEach(c => {
+        const cellRecs = cells[r][c] || [];
+        rowRecords = rowRecords.concat(cellRecs);
+        colTotals[c] = colTotals[c].concat(cellRecs);
+        grandRecords = grandRecords.concat(cellRecs);
+        bodyHtml += `<td>${fmtCell(calcVal(cellRecs))}</td>`;
+      });
+      // Row Total
+      bodyHtml += `<td style="font-weight:700;color:var(--accent)">${fmtCell(calcVal(rowRecords))}</td></tr>`;
+    });
+
+    // Grand Total Row
+    bodyHtml += `<tr style="border-top:2px solid var(--border);background:var(--card2);font-weight:700;"><td>Grand Total</td>`;
+    colList.forEach(c => {
+      bodyHtml += `<td>${fmtCell(calcVal(colTotals[c]))}</td>`;
+    });
+    bodyHtml += `<td style="color:var(--accent2)">${fmtCell(calcVal(grandRecords))}</td></tr>`;
+  }
+
+  document.getElementById('pivotBody').innerHTML = bodyHtml;
+}
+
+// ── TABLE ──────────────────────────────────────────
+function renderTable() {
+  const q = (document.getElementById('tableSearch').value||'').toLowerCase();
+
+  if (activeTab === 'shipments') {
+    document.getElementById('tableHead').innerHTML = `<tr>
+      <th onclick="handleSort('order_number')">Order #${sortInd('order_number')}</th>
+      <th onclick="handleSort('awb_number')">AWB${sortInd('awb_number')}</th>
+      <th onclick="handleSort('courier_name')">Courier${sortInd('courier_name')}</th>
+      <th onclick="handleSort('status')">Status${sortInd('status')}</th>
+      <th onclick="handleSort('created')">Created${sortInd('created')}</th>
+      <th onclick="handleSort('payment_type')">Payment${sortInd('payment_type')}</th>
+      <th onclick="handleSort('total_charge')">Charge${sortInd('total_charge')}</th>
+      <th onclick="handleSort('shipment_info')">Location${sortInd('shipment_info')}</th>
+    </tr>`;
+
+    let data = filteredShipments
+      .filter(s => !q || (s.order_number||'').toLowerCase().includes(q) || String(s.awb_number||'').includes(q) || (s.courier_name||'').toLowerCase().includes(q));
+
+    data.sort((a, b) => {
+      let valA = a[shipmentSortKey];
+      let valB = b[shipmentSortKey];
+
+      if (shipmentSortKey === 'total_charge') {
+        valA = parseFloat(valA) || 0;
+        valB = parseFloat(valB) || 0;
+      } else {
+        valA = String(valA || "").toLowerCase();
+        valB = String(valB || "").toLowerCase();
+      }
+
+      if (valA < valB) return shipmentSortAsc ? -1 : 1;
+      if (valA > valB) return shipmentSortAsc ? 1 : -1;
+      return 0;
+    });
+
+    const rows = data
+      .slice(0,150)
+      .map(s=>`<tr>
+        <td>${escapeHtml(s.order_number||'-')}</td>
+        <td style="font-family:monospace;font-size:.77rem">${escapeHtml(s.awb_number||'-')}</td>
+        <td>${escapeHtml(s.courier_name||'-')}</td>
+        <td><span class="status-pill ${sc(s.status)}">${escapeHtml(s.status||'-')}</span></td>
+        <td>${escapeHtml(s.created||'-')}</td>
+        <td>${escapeHtml(s.payment_type||'-')}</td>
+        <td>${s.charge_matched ? fmtINR(s.total_charge) : '-'}</td>
+        <td>${escapeHtml(s.shipment_info||'-')}</td>
+      </tr>`).join('');
+    document.getElementById('tableBody').innerHTML = rows || noRows(8);
+  } else if (activeTab === 'orders') {
+    document.getElementById('tableHead').innerHTML = `<tr>
+      <th onclick="handleSort('order_number')">Order #${sortInd('order_number')}</th>
+      <th onclick="handleSort('order_date')">Date${sortInd('order_date')}</th>
+      <th onclick="handleSort('shipping_fname')">Customer${sortInd('shipping_fname')}</th>
+      <th onclick="handleSort('shipping_city')">City${sortInd('shipping_city')}</th>
+      <th onclick="handleSort('order_amount')">Amount${sortInd('order_amount')}</th>
+      <th onclick="handleSort('payment_method')">Payment${sortInd('payment_method')}</th>
+      <th onclick="handleSort('status')">Status${sortInd('status')}</th>
+    </tr>`;
+
+    let data = filteredOrders
+      .filter(o => !q || (o.order_number||'').toLowerCase().includes(q) || (o.shipping_fname||'').toLowerCase().includes(q) || (o.shipping_city||'').toLowerCase().includes(q));
+
+    data.sort((a, b) => {
+      let valA = a[orderSortKey];
+      let valB = b[orderSortKey];
+
+      if (orderSortKey === 'order_amount') {
+        valA = parseFloat(valA) || 0;
+        valB = parseFloat(valB) || 0;
+      } else if (orderSortKey === 'shipping_fname') {
+        valA = String((a.shipping_fname || '') + ' ' + (a.shipping_lname || '')).toLowerCase();
+        valB = String((b.shipping_fname || '') + ' ' + (b.shipping_lname || '')).toLowerCase();
+      } else {
+        valA = String(valA || "").toLowerCase();
+        valB = String(valB || "").toLowerCase();
+      }
+
+      if (valA < valB) return orderSortAsc ? -1 : 1;
+      if (valA > valB) return orderSortAsc ? 1 : -1;
+      return 0;
+    });
+
+    const rows = data
+      .slice(0,150)
+      .map(o=>`<tr>
+        <td>${escapeHtml(o.order_number||'-')}</td>
+        <td>${escapeHtml(o.order_date||'-')}</td>
+        <td>${escapeHtml(o.shipping_fname||'')} ${escapeHtml(o.shipping_lname||'')}</td>
+        <td>${escapeHtml(o.shipping_city||'-')}, ${escapeHtml(o.shipping_state||'')}</td>
+        <td>₹${Number(o.order_amount||0).toLocaleString('en-IN')}</td>
+        <td>${escapeHtml(o.payment_method||'-')}</td>
+        <td><span class="status-pill ${sc(o.status)}">${escapeHtml(o.status||'-')}</span></td>
+      </tr>`).join('');
+    document.getElementById('tableBody').innerHTML = rows || noRows(7);
+  } else if (activeTab === 'charges') {
+    document.getElementById('tableHead').innerHTML = `<tr>
+      <th>AWB Number</th>
+      <th>Order ID</th>
+      <th>Shipment ID</th>
+      <th>Total Charge</th>
+      <th>Freight (Sub Total)</th>
+      <th>COD Charge</th>
+      <th>RTO Charge</th>
+      <th>Matched to Shipment?</th>
+    </tr>`;
+
+    let data = rawCharges.filter(c => {
+      if (!q) return true;
+      const awbC = cleanAwb(c.awb_number);
+      return awbC.toLowerCase().includes(q) ||
+             String(c.awb_number || "").toLowerCase().includes(q) ||
+             String(c.order_id || "").toLowerCase().includes(q) ||
+             String(c.shipment_id || "").toLowerCase().includes(q);
+    });
+
+    const rows = data.slice(0, 150).map(c => {
+      const isMatched = c.match_status === 'Matched';
+
+      const matchBadge = isMatched
+        ? `<span class="status-pill s-delivered">✅ Matched</span>`
+        : `<span class="status-pill s-cancelled">${escapeHtml(c.match_status || "Unmatched")}</span>`;
+
+      const tot = (c.total_charge !== undefined && c.total_charge !== null)
+        ? c.total_charge
+        : ((c.freight_charge || 0) + (c.cod_charge || 0) + (c.rto_charge || 0));
+
+      return `<tr>
+        <td style="font-family:monospace;font-size:.77rem">${escapeHtml(c.awb_number || '-')}</td>
+        <td>${escapeHtml(c.order_id || '-')}</td>
+        <td>${escapeHtml(c.shipment_id || '-')}</td>
+        <td style="font-weight:600;color:${tot < 0 ? 'var(--red)' : 'var(--accent2)'}">${fmtINR(tot)}</td>
+        <td>${fmtINR(c.freight_charge || 0)}</td>
+        <td>${fmtINR(c.cod_charge || 0)}</td>
+        <td>${fmtINR(c.rto_charge || 0)}</td>
+        <td>${matchBadge}</td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('tableBody').innerHTML = rows || noRows(8);
+  }
+}
+
+// ── EXCEL EXPORT (SheetJS) ─────────────────────────
+function autoWidth(rows, headers) {
+  const keys = headers || (rows[0] ? Object.keys(rows[0]) : []);
+  return keys.map(k => {
+    let w = String(k).length;
+    rows.forEach(r => { const v = r[k]; if (v != null) w = Math.max(w, String(v).length); });
+    return { wch: Math.min(Math.max(w + 2, 8), 40) };
+  });
+}
+
+// Export the clean (de-duplicated) shipments currently in view
+function exportShipmentsExcel() {
+  if (!filteredShipments.length) { alert('No shipments to export for the current filters.'); return; }
+  const rows = filteredShipments.map(s => ({
+    'Order #': s.order_number || '',
+    'Shipment ID': s.shipment_id || '',
+    'AWB': s.awb_number || '',
+    'Courier': s.courier_name || '',
+    'Status': s.status || '',
+    'Created': s.created || '',
+    'Payment': s.payment_type || '',
+    'Warehouse': s.warehouse_name || '',
+    'State': s.shipping_state || '',
+    'City': s.shipping_city || '',
+    'Order Amount (INR)': Math.round(s.order_amount || 0),
+    'Freight Charge (INR)': Math.round(s.freight_charge || 0),
+    'COD Charge (INR)': Math.round(s.cod_charge || 0),
+    'RTO Charge (INR)': Math.round(s.rto_charge || 0),
+    'Total Shipping Charge (INR)': Math.round(s.total_charge || 0)
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = autoWidth(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Clean Shipments');
+  XLSX.writeFile(wb, `Alpino_Shipments_${todayStr()}.xlsx`);
+}
+
+// Export the clean (de-duplicated, unique) orders currently in view
+function exportOrdersExcel() {
+  if (!filteredOrders.length) { alert('No orders to export for the current filters.'); return; }
+  const rows = filteredOrders.map(o => ({
+    'Order #': o.order_number || '',
+    'Order ID': o.order_id || '',
+    'Date': o.order_date || '',
+    'Customer': ((o.shipping_fname || '') + ' ' + (o.shipping_lname || '')).trim(),
+    'City': o.shipping_city || '',
+    'State': o.shipping_state || '',
+    'Payment': o.payment_method || '',
+    'Status': o.status || '',
+    'Courier': o.courier_name || '',
+    'Order Amount (INR)': Math.round(o.order_amount || 0)
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = autoWidth(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Orders');
+  XLSX.writeFile(wb, `Alpino_Orders_${todayStr()}.xlsx`);
+}
+
+// Export the current pivot table (with numeric values) to Excel
+function exportPivotExcel() {
+  const rowKey = document.getElementById('p-row').value;
+  const colKey = document.getElementById('p-col').value;
+  const valType = document.getElementById('p-val').value;
+  const dataset = filteredShipments;
+  if (!dataset.length) { alert('No data to export for the current filters.'); return; }
+
+  const norm = (k, v) => (k === 'payment_type') ? String(v || 'N/A').toUpperCase() : (v || 'N/A');
+  const rowMap = new Set(), colMap = new Set();
+  dataset.forEach(it => { rowMap.add(norm(rowKey, it[rowKey])); colMap.add(norm(colKey, it[colKey])); });
+  const rowList = Array.from(rowMap).sort();
+  const colList = Array.from(colMap).sort();
+
+  const cells = {};
+  rowList.forEach(r => { cells[r] = {}; colList.forEach(c => cells[r][c] = []); });
+  dataset.forEach(it => {
+    const r = norm(rowKey, it[rowKey]), c = norm(colKey, it[colKey]);
+    if (cells[r] && cells[r][c]) cells[r][c].push(it);
+  });
+  const calc = recs => {
+    return Math.round(calculatePivotValue(recs, valType));
+  };
+
+  const selEl = document.getElementById('p-row');
+  const rowLabelText = selEl.options[selEl.selectedIndex].text.replace('Row: ', '');
+  const aoa = [[rowLabelText, ...colList, 'Total']];
+
+  const colTotals = {}; colList.forEach(c => colTotals[c] = []);
+  let grand = [];
+  rowList.forEach(r => {
+    let rowRecs = [];
+    const line = [r];
+    colList.forEach(c => {
+      const cr = cells[r][c] || [];
+      rowRecs = rowRecs.concat(cr);
+      colTotals[c] = colTotals[c].concat(cr);
+      grand = grand.concat(cr);
+      line.push(calc(cr));
+    });
+    line.push(calc(rowRecs));
+    aoa.push(line);
+  });
+  const totalLine = ['Grand Total'];
+  colList.forEach(c => totalLine.push(calc(colTotals[c])));
+  totalLine.push(calc(grand));
+  aoa.push(totalLine);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = aoa[0].map((_, i) => ({ wch: i === 0 ? 22 : 14 }));
+  const wb = XLSX.utils.book_new();
+  const valName = valType === 'count' ? 'Count' : (valType === 'aov' ? 'AOV' : (valType === 'charges' ? 'Charges' : 'Revenue'));
+  XLSX.utils.book_append_sheet(wb, ws, ('Pivot ' + valName).slice(0, 31));
+  XLSX.writeFile(wb, `Alpino_Pivot_${valName}_${todayStr()}.xlsx`);
+}
+
+function getGroupedStatus(s) {
+  s = (s || '').toLowerCase().trim();
+  // Normalize separators (dashes, underscores) to spaces
+  s = s.replace(/[-_]/g, ' ').replace(/\s+/g, ' ');
+
+  if (s.includes('cancel') || s.includes('void') || s.includes('delete') || s.includes('reject')) {
+    return 'Cancelled';
+  }
+  if (s.includes('rto') || s.includes('return')) {
+    return 'RTO';
+  }
+  if (/\b(undelivered|ndr|failed|exception|lost|damaged)\b/.test(s) || s.includes('not delivered') || s.includes('delivery attempted')) return 'Delivery Exception';
+  if (s === 'delivered' || s === 'delivery done' || s === 'shipment delivered') {
+    return 'Delivered';
+  }
+  if (s.includes('out for delivery') || s.includes('ofd')) {
+    return 'Out for Delivery';
+  }
+  if (s.includes('transit') || s.includes('reached') || s.includes('rad')) {
+    return 'In Transit';
+  }
+  if (s.includes('picked') || s.includes('dispatch') || s.includes('shipped') || s.includes('collect')) {
+    return 'Picked Up';
+  }
+  return 'Pending Pickup';
+}
+
+function sc(s){
+  const grp = getGroupedStatus(s);
+  if (grp === 'Cancelled') return 's-cancelled';
+  if (grp === 'RTO' || grp === 'Delivery Exception') return 's-rto';
+  if (grp === 'Delivered') return 's-delivered';
+  if (grp === 'Out for Delivery') return 's-ofd';
+  if (grp === 'In Transit') return 's-transit';
+  if (grp === 'Picked Up') return 's-picked';
+  return 's-pending';
+}
+function fmt(n){return Number(n||0).toLocaleString('en-IN');}
+function fmtINR(n){
+  n = Number(n || 0);
+  const sign = n < 0 ? '-' : '';
+  return sign + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+}
+function noRows(c){return `<tr><td colspan="${c}" style="text-align:center;color:var(--muted);padding:30px">No records found</td></tr>`;}
+function localDateStr(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function parseDate(str) {
+  if (!str) return new Date(NaN);
+  const parts = str.split('-');
+  if (parts.length !== 3) return new Date(NaN);
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+function datesBetween(from, to){
+  const days=[];
+  const cur=parseDate(from);
+  const end=parseDate(to);
+  if (isNaN(cur.getTime()) || isNaN(end.getTime())) return [];
+  while(cur<=end){
+    days.push(localDateStr(new Date(cur)));
+    cur.setDate(cur.getDate()+1);
+  }
+  return days;
+}
+
+// ── INSTANT CACHE LOAD (Stale-While-Revalidate) ─────
+function loadFromCache() {
+  try {
+    const cached = localStorage.getItem('alpino_dashboard_cache');
+    if (!cached) return false;
+    const res = JSON.parse(cached);
+    if (!res || !res.shipments || !res.shipments.length) return false;
+
+    rawShipments  = (res.shipments || []).map(r => ({
+      order_number: r[0],
+      created: r[1],
+      awb_number: r[2],
+      courier_name: r[3],
+      warehouse_id: r[4],
+      status: r[5],
+      shipment_info: r[6],
+      payment_type: r[7],
+      order_id: r[8],
+      shipment_id: r[9]
+    }));
+    
+    rawOrders     = (res.orders || []).map(r => ({
+      order_number: r[0],
+      order_date: r[1],
+      order_amount: r[2] === null || r[2] === "" ? null : Number(r[2]),
+      payment_method: r[3],
+      shipping_fname: r[4],
+      shipping_lname: r[5],
+      shipping_city: r[6],
+      shipping_state: r[7],
+      status: r[8],
+      product_qty: parseFloat(r[9]) || 0,
+      product_price: parseFloat(r[10]) || 0,
+      order_id: r[11]
+    }));
+
+    rawWarehouses = (res.warehouses || []).map(r => ({
+      warehouse_id: r[0],
+      name: r[1]
+    }));
+
+    rawCharges = (res.charges || []).map(r => ({
+      awb_number: r[0],
+      total_charge: r[1] === null || r[1] === "" ? null : Number(r[1]),
+      freight_charge: parseFloat(r[2]) || 0,
+      cod_charge: parseFloat(r[3]) || 0,
+      rto_charge: parseFloat(r[4]) || 0,
+      order_id: r[5] || "",
+      shipment_id: r[6] || ""
+    }));
+    if (document.getElementById('tab-charges-count')) {
+      document.getElementById('tab-charges-count').textContent = rawCharges.length;
+    }
+
+    enrichData();
+    populateSlicers();
+    applyFilters();
+
+    setStatus(`⚡ Instant view loaded from cache (${rawShipments.length.toLocaleString()} shipments). Syncing fresh data...`);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Set default date inputs, instant render from cache, then sync fresh data in background
+document.getElementById('f-date-from').value = CACHE_START;
+document.getElementById('f-date-to').value   = todayStr();
+const hasCachedData = loadFromCache();
+loadAll(hasCachedData); // If cached data exists, loadAll runs in background without blocking screen!
+
+// ── AUTOMATIC DASHBOARD REFRESH ─────────────────────
+// Automatically re-reads Google Sheets without needing a manual click:
+// 1. A new day begins (overnight rollover).
+// 2. The 3:00 AM - 4:00 AM nightly sync completes (auto-reloads at ~4:05 AM).
+// 3. User switches back to this browser tab in the morning (tab wake-up).
+// 4. Background check runs every 5 minutes.
+function checkAutoRefresh() {
+  if (isLoadingData) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+  const now = new Date();
+  const currentToday = todayStr();
+  const dateToInput = document.getElementById('f-date-to');
+  const minutesSinceLoad = (Date.now() - lastLoadedTimestamp) / (1000 * 60);
+
+  const dayChanged = (lastLoadedDay !== currentToday);
+  const isAfterNightlySync = (now.getHours() >= 4 && new Date(lastLoadedTimestamp).getHours() < 4);
+  const isStale = (minutesSinceLoad >= 60); // refresh if open for over 60 minutes
+
+  if (dayChanged || isAfterNightlySync || isStale) {
+    if (dayChanged && dateToInput && (dateToInput.value === lastLoadedDay || !dateToInput.value)) {
+      dateToInput.value = currentToday;
+    }
+    lastLoadedDay = currentToday;
+    loadAll(true); // Silent background refresh (never destroys existing dashboard)
+  }
+}
+
+// Background poll every 5 minutes
+setInterval(checkAutoRefresh, 5 * 60 * 1000);
+
+// Auto-refresh on tab visibility wake-up (give Wi-Fi adapter 2.5 seconds to reconnect first)
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'visible') {
+    setTimeout(checkAutoRefresh, 2500);
+  }
+});
+window.addEventListener('focus', function() {
+  setTimeout(checkAutoRefresh, 2500);
+});
+window.addEventListener('online', function() {
+  setStatus('Internet connection restored. Refreshing dashboard...');
+  setTimeout(() => loadAll(true), 1500);
+});
+// Highlight the current section without changing filters or record selection.
+// Keep anchor destinations below the header, including when its buttons wrap.
+const stickyHeader = document.querySelector('.header');
+const headerResizeObserver = new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--sticky-header-height', stickyHeader.offsetHeight + 'px');
+});
+headerResizeObserver.observe(stickyHeader);
+const sectionLinks = [...document.querySelectorAll('.side-nav a')];
+function updateSectionNavigation() {
+  const current = ['#records', '#analysis', '#exports'].includes(location.hash)
+    ? location.hash.slice(1) : 'overview';
+  sectionLinks.forEach(link => {
+    const selected = link.hash === '#' + current;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('hashchange', updateSectionNavigation);
+updateSectionNavigation();
+
+</script>
+</body>
+</html>
